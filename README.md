@@ -12,15 +12,27 @@ Built with plain PHP and MySQL — no framework, no build step. Drop it in
 
 ## Screenshots
 
-> Replace these placeholders with real screenshots (`docs/screenshots/`).
+### Booking a ride
 
-| Landing page | Fare calculator |
-|---|---|
-| ![Landing page](docs/screenshots/home.png) | ![Booking and fare](docs/screenshots/booking.png) |
+![Booking form and fare preview](docs/screenshots/booking.png)
 
-| Payment | Admin dashboard |
+*Pickup and drop are chosen from the route graph, not typed. The fare panel
+updates from the shortest path found by Dijkstra — 9 km at the Cab Economy
+rate of ₹50 + ₹12/km comes to ₹158.*
+
+### Payment and confirmation
+
+| | |
 |---|---|
-| ![Payment](docs/screenshots/payment.png) | ![Admin dashboard](docs/screenshots/admin-dashboard.png) |
+| ![Payment method selection](docs/screenshots/payment.png) | ![Booking confirmed](docs/screenshots/confirmation.png) |
+| *Card, UPI or Net Banking. The screen is a simulation — no card data is transmitted or stored.* | *The fare is recomputed server-side before the booking is written, so it matches the quote exactly.* |
+
+### Admin dashboard
+
+![Admin dashboard with stats and recent bookings](docs/screenshots/admin.png)
+
+*Total users, bookings, completed-ride revenue and today's count, with the five
+most recent bookings and their status.*
 
 ---
 
