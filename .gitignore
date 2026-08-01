@@ -1,0 +1,53 @@
+# ---- Secrets / environment ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+config.local.php
+
+# ---- PHP / Composer ----
+/vendor/
+composer.phar
+*.phar
+
+# ---- Database dumps & backups ----
+*.sql.gz
+*.sql.zip
+*.bak
+*.backup
+/backups/
+!database/schema.sql
+
+# ---- Logs & runtime ----
+*.log
+/logs/
+error_log
+php_errors.log
+/tmp/
+/cache/
+sessions/
+
+# ---- User uploads (keep folder, ignore contents) ----
+/uploads/*
+!/uploads/.gitkeep
+
+# ---- Node (if tooling is added later) ----
+node_modules/
+npm-debug.log*
+yarn-error.log*
+package-lock.json.bak
+
+# ---- Editors & IDEs ----
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# ---- OS junk ----
+.DS_Store
+Thumbs.db
+desktop.ini
