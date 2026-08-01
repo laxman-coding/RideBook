@@ -48,10 +48,12 @@ needs ships in the repository.
   password, duplicate-email check, bcrypt-hashed passwords, session-guarded
   pages.
 - **Shortest-path fare engine** — the city network is stored as a weighted
-  graph in `city_distances`, and `user/booking.php` runs **Dijkstra's
+  graph in `city_distances`, and `includes/fare.php` runs **Dijkstra's
   algorithm** over it to find the true shortest route between any two points,
   not just direct pairs. Cities with no direct edge still get a correct
-  distance through intermediate stops.
+  distance through intermediate stops. Pricing is resolved in one place
+  (`quote_trip()`), so the preview the passenger sees and the row the database
+  stores are computed by the same code path.
 - **Three vehicle classes** with independent pricing pulled from the
   `fare_settings` table (editable without touching code):
 
@@ -99,14 +101,16 @@ ride_booking/
 ├── .env.example               # Config template (copy to .env)
 ├── includes/
 │   ├── env.php                # Minimal .env parser + env() helper
-│   └── db.php                 # MySQL connection from env vars
+│   ├── db.php                 # MySQL connection from env vars
+│   ├── helpers.php            # h() HTML escaping, js() JS escaping
+│   └── fare.php               # Route graph, Dijkstra solver, pricing
 ├── user/
 │   ├── register.php           # Signup + validation
 │   ├── login.php              # Passenger login
 │   ├── dashboard.php          # Quick rides & popular places
-│   ├── booking.php            # Dijkstra route solver + fare calculator
+│   ├── booking.php            # Route + fare preview
 │   ├── payment.php            # Payment method selection (simulated)
-│   ├── booking_confirm.php    # Persists booking, confirmation screen
+│   ├── booking_confirm.php    # Reprices, persists booking, confirmation
 │   ├── history.php            # Past rides
 │   ├── logout.php
 │   └── images/                # Route thumbnails
@@ -197,7 +201,6 @@ UPDATE fare_settings SET per_km_rate = 14 WHERE vehicle_type = 'car';
 
 ## Roadmap
 
-- [ ] Convert remaining queries to prepared statements
 - [ ] Real payment gateway integration (Razorpay / Stripe)
 - [ ] Driver accounts and live ride assignment
 - [ ] Map view of the computed route
@@ -205,16 +208,25 @@ UPDATE fare_settings SET per_km_rate = 14 WHERE vehicle_type = 'car';
 
 ---
 
-## Security notes
+## Security
 
-- Passwords are bcrypt-hashed with `password_hash()`; plaintext is never stored.
-- Admin credentials live in `.env` as a bcrypt hash, verified with
-  `password_verify()`.
-- All secrets are gitignored — the repository is safe to make public.
-- **Known limitation:** several queries still interpolate variables directly
-  into SQL rather than using prepared statements. This is a demo/learning
-  project running locally; migrating to `mysqli` prepared statements is the
-  first item on the roadmap and is required before any public deployment.
+- **Prepared statements everywhere.** Every query that touches a variable uses
+  `mysqli_prepare()` with bound parameters. No user input is ever concatenated
+  into SQL.
+- **Escaped output.** All values rendered to a page pass through `h()`
+  (`htmlspecialchars` with `ENT_QUOTES`); values embedded in JavaScript pass
+  through `js()`, which JSON-encodes and escapes `<`, `&` and quotes so a
+  payload cannot break out of a `<script>` block.
+- **Server-side pricing.** Distance and fare are never accepted from the
+  client. `booking_confirm.php` reprices every trip from `city_distances` and
+  `fare_settings` before it writes a row, so editing the query string cannot
+  change what gets charged or stored.
+- **Whitelisted input.** City names and vehicle types are validated against the
+  database; booking statuses and admin filters are checked against a fixed
+  allow-list before reaching SQL or a redirect header.
+- **Bcrypt passwords.** `password_hash()` on registration, `password_verify()`
+  on login, for both passengers and the admin account. No plaintext, no MD5.
+- **No committed secrets.** Credentials live in `.env`, which is gitignored.
 - The payment screen is a UI simulation. No card data is transmitted or stored.
 
 ---

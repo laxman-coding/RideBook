@@ -4,13 +4,26 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit();
 }
-require_once '../includes/helpers.php';
 
-$fare     = isset($_GET['fare']) ? $_GET['fare'] : '0';
-$from     = isset($_GET['from']) ? $_GET['from'] : '';
-$to       = isset($_GET['to']) ? $_GET['to'] : '';
-$vehicle  = isset($_GET['vehicle']) ? $_GET['vehicle'] : '';
-$distance = isset($_GET['distance']) ? $_GET['distance'] : '';
+require_once '../includes/db.php';
+require_once '../includes/helpers.php';
+require_once '../includes/fare.php';
+
+// Only the trip identity comes from the URL. Distance and fare are priced
+// server-side, so editing the query string cannot change what the user pays.
+$from    = $_GET['from'] ?? '';
+$to      = $_GET['to'] ?? '';
+$vehicle = $_GET['vehicle'] ?? '';
+
+$quote = quote_trip($conn, $from, $to, $vehicle);
+
+if (!$quote['ok']) {
+    header("Location: booking.php");
+    exit();
+}
+
+$distance = $quote['distance_km'];
+$fare     = $quote['fare'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -331,7 +344,8 @@ let selectedUPI    = '';
 let selectedBank   = '';
 
 // js() emits its own quotes and escapes anything that could break out of
-// this <script> block.
+// this <script> block, so these values are safe even though they trace back
+// to the query string.
 const fare     = <?= js((float) $fare) ?>;
 const from     = <?= js($from) ?>;
 const to       = <?= js($to) ?>;
@@ -422,8 +436,11 @@ function processPayment() {
     btn.textContent = '⏳ Processing...';
 
     setTimeout(() => {
-        window.location.href = 
-            `booking_confirm.php?fare=${fare}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&vehicle=${vehicle}&distance=${distance}&method=${selectedMethod}`;
+        // Fare and distance are deliberately not passed — booking_confirm.php
+        // reprices the trip from the database before saving it.
+        window.location.href =
+            `booking_confirm.php?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+            + `&vehicle=${encodeURIComponent(vehicle)}&method=${encodeURIComponent(selectedMethod)}`;
     }, 1500);
 }
 </script>

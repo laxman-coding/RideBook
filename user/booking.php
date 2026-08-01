@@ -8,126 +8,53 @@ if (!isset($_SESSION['user_id'])) {
 }
 require_once '../includes/db.php';
 require_once '../includes/helpers.php';
+require_once '../includes/fare.php';
 
-function find_route_distance($conn, $from, $to) {
-    $routes = mysqli_query($conn, "SELECT from_city, to_city, distance_km FROM city_distances");
-    $graph = [];
+$locations = all_locations($conn);
 
-    while ($route = mysqli_fetch_assoc($routes)) {
-        $start = $route['from_city'];
-        $end = $route['to_city'];
-        $distance = (float) $route['distance_km'];
-
-        if (!isset($graph[$start])) {
-            $graph[$start] = [];
-        }
-        if (!isset($graph[$end])) {
-            $graph[$end] = [];
-        }
-
-        $graph[$start][$end] = $distance;
-        $graph[$end][$start] = $distance;
-    }
-
-    if (!isset($graph[$from]) || !isset($graph[$to])) {
-        return null;
-    }
-
-    $distances = [];
-    $visited = [];
-    foreach ($graph as $place => $_) {
-        $distances[$place] = INF;
-    }
-    $distances[$from] = 0;
-
-    while (true) {
-        $current = null;
-        $current_distance = INF;
-
-        foreach ($distances as $place => $distance) {
-            if (!isset($visited[$place]) && $distance < $current_distance) {
-                $current = $place;
-                $current_distance = $distance;
-            }
-        }
-
-        if ($current === null || $current === $to) {
-            break;
-        }
-
-        $visited[$current] = true;
-
-        foreach ($graph[$current] as $neighbor => $edge_distance) {
-            $new_distance = $current_distance + $edge_distance;
-            if ($new_distance < $distances[$neighbor]) {
-                $distances[$neighbor] = $new_distance;
-            }
-        }
-    }
-
-    return is_infinite($distances[$to]) ? null : round($distances[$to], 2);
-}
-
-$locations_sql = "
-    SELECT city FROM (
-        SELECT from_city AS city FROM city_distances
-        UNION
-        SELECT to_city AS city FROM city_distances
-    ) AS all_locations
-    ORDER BY city
-";
-$locations = mysqli_query($conn, $locations_sql);
-
-$pre_pickup = isset($_GET['pickup']) ? $_GET['pickup'] : 'Amritsar';
-$pre_drop   = isset($_GET['drop']) ? $_GET['drop'] : '';
-$pre_type   = isset($_GET['type']) ? $_GET['type'] : 'car';
-$selected_vehicle = isset($_POST['vehicle_type']) ? $_POST['vehicle_type'] : $pre_type;
+$pre_pickup = $_GET['pickup'] ?? 'Amritsar';
+$pre_drop   = $_GET['drop']   ?? '';
+$pre_type   = $_GET['type']   ?? 'car';
+$selected_vehicle = $_POST['vehicle_type'] ?? $pre_type;
 
 $fare_result = null;
 $distance_km = null;
 $error = "";
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['calculate'])) {
-    $from    = trim($_POST['from_city']);
-    $to      = trim($_POST['to_city']);
-    $vehicle = $_POST['vehicle_type'];
+    $from    = trim($_POST['from_city'] ?? '');
+    $to      = trim($_POST['to_city'] ?? '');
+    $vehicle = $_POST['vehicle_type'] ?? '';
 
     if (empty($from) || empty($to)) {
         $error = "Please select both pickup and drop location.";
-    } elseif ($from == $to) {
-        $error = "Pickup and drop location cannot be the same.";
     } else {
-        $distance_km = find_route_distance($conn, $from, $to);
+        // quote_trip validates both cities and the vehicle against the
+        // database, then returns the authoritative distance and fare.
+        $quote = quote_trip($conn, $from, $to, $vehicle);
 
-        if ($distance_km === null) {
-            $error = "Distance for this route is unavailable. Please choose another Amritsar route.";
+        if (!$quote['ok']) {
+            $error = $quote['error'];
         } else {
-            $fare_stmt = mysqli_prepare(
-                $conn,
-                "SELECT base_fare, per_km_rate FROM fare_settings WHERE vehicle_type = ?"
-            );
-            mysqli_stmt_bind_param($fare_stmt, "s", $vehicle);
-            mysqli_stmt_execute($fare_stmt);
-            $fare_data = mysqli_fetch_assoc(mysqli_stmt_get_result($fare_stmt));
-            mysqli_stmt_close($fare_stmt);
-
-            if (!$fare_data) {
-                $error = "Pricing for this vehicle is unavailable.";
-            } else {
-                $fare_result = $fare_data['base_fare'] + ($distance_km * $fare_data['per_km_rate']);
-            }
+            $distance_km = $quote['distance_km'];
+            $fare_result = $quote['fare'];
         }
     }
 }
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['confirm_booking'])) {
-    $fare     = $_POST['final_fare'];
-    $from     = $_POST['from_city'];
-    $to       = $_POST['to_city'];
-    $vehicle  = $_POST['vehicle_type'];
-    $distance = $_POST['final_distance'];
+    // Only the trip identity travels to the next page. Distance and fare are
+    // recomputed server-side in booking_confirm.php, so tampering with the
+    // query string changes nothing that gets stored.
+    $from    = $_POST['from_city'] ?? '';
+    $to      = $_POST['to_city'] ?? '';
+    $vehicle = $_POST['vehicle_type'] ?? '';
 
-    header("Location: payment.php?fare=$fare&from=".urlencode($from)."&to=".urlencode($to)."&vehicle=$vehicle&distance=$distance");
+    header(
+        "Location: payment.php?from=" . urlencode($from)
+        . "&to=" . urlencode($to)
+        . "&vehicle=" . urlencode($vehicle)
+    );
     exit();
 }
 ?>
@@ -344,15 +271,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['confirm_booking'])) {
                         <select name="from_city" id="from_city">
                             <option value="">-- Select pickup --</option>
                             <?php
-                            mysqli_data_seek($locations, 0);
-                            while ($location = mysqli_fetch_assoc($locations)):
-                                $current_pickup = isset($_POST['from_city']) ? $_POST['from_city'] : $pre_pickup;
-                                $selected = ($location['city'] == $current_pickup) ? 'selected' : '';
+                            $current_pickup = $_POST['from_city'] ?? $pre_pickup;
+                            foreach ($locations as $city):
+                                $selected = ($city === $current_pickup) ? 'selected' : '';
                             ?>
-                                <option value="<?= h($location['city']) ?>" <?= $selected ?>>
-                                    <?= h($location['city']) ?>
+                                <option value="<?= h($city) ?>" <?= $selected ?>>
+                                    <?= h($city) ?>
                                 </option>
-                            <?php endwhile; ?>
+                            <?php endforeach; ?>
                         </select>
                     </div>
 
@@ -361,15 +287,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['confirm_booking'])) {
                         <select name="to_city" id="to_city">
                             <option value="">-- Select drop --</option>
                             <?php
-                            mysqli_data_seek($locations, 0);
-                            while ($location = mysqli_fetch_assoc($locations)):
-                                $current_drop = isset($_POST['to_city']) ? $_POST['to_city'] : $pre_drop;
-                                $selected = ($location['city'] == $current_drop) ? 'selected' : '';
+                            $current_drop = $_POST['to_city'] ?? $pre_drop;
+                            foreach ($locations as $city):
+                                $selected = ($city === $current_drop) ? 'selected' : '';
                             ?>
-                                <option value="<?= h($location['city']) ?>" <?= $selected ?>>
-                                    <?= h($location['city']) ?>
+                                <option value="<?= h($city) ?>" <?= $selected ?>>
+                                    <?= h($city) ?>
                                 </option>
-                            <?php endwhile; ?>
+                            <?php endforeach; ?>
                         </select>
                     </div>
 
@@ -428,8 +353,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['confirm_booking'])) {
                 <input type="hidden" name="from_city" value="<?= h($_POST['from_city']) ?>">
                 <input type="hidden" name="to_city" value="<?= h($_POST['to_city']) ?>">
                 <input type="hidden" name="vehicle_type" value="<?= h($_POST['vehicle_type']) ?>">
-                <input type="hidden" name="final_fare" value="<?= h($fare_result) ?>">
-                <input type="hidden" name="final_distance" value="<?= h($distance_km) ?>">
                 <button type="submit" name="confirm_booking" class="confirm-btn">Confirm Booking</button>
             </form>
         </aside>

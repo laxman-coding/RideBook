@@ -6,14 +6,27 @@ if (!isset($_SESSION['user_id'])) {
 }
 require_once '../includes/db.php';
 require_once '../includes/helpers.php';
+require_once '../includes/fare.php';
 
-$fare     = isset($_GET['fare'])     ? $_GET['fare']     : '0';
-$from     = isset($_GET['from'])     ? $_GET['from']     : '';
-$to       = isset($_GET['to'])       ? $_GET['to']       : '';
-$vehicle  = isset($_GET['vehicle'])  ? $_GET['vehicle']  : '';
-$distance = isset($_GET['distance']) ? $_GET['distance'] : '';
-$method   = isset($_GET['method'])   ? $_GET['method']   : '';
-$user_id  = (int) $_SESSION['user_id'];
+// The client supplies only *which* trip this is. Everything with a price on
+// it is derived here, from the database.
+$from    = $_GET['from'] ?? '';
+$to      = $_GET['to'] ?? '';
+$vehicle = $_GET['vehicle'] ?? '';
+$method  = $_GET['method'] ?? '';
+$user_id = (int) $_SESSION['user_id'];
+
+// Validates both cities and the vehicle against the DB, then reprices.
+$quote = quote_trip($conn, $from, $to, $vehicle);
+
+if (!$quote['ok']) {
+    // Tampered or stale link — send the user back to pick a real route.
+    header("Location: booking.php");
+    exit();
+}
+
+$distance = $quote['distance_km'];
+$fare     = $quote['fare'];
 
 // Booking database mein save karo
 $stmt = mysqli_prepare(
