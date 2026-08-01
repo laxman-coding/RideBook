@@ -5,6 +5,7 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 require_once '../includes/db.php';
+require_once '../includes/helpers.php';
 
 $fare     = isset($_GET['fare'])     ? $_GET['fare']     : '0';
 $from     = isset($_GET['from'])     ? $_GET['from']     : '';
@@ -12,17 +13,22 @@ $to       = isset($_GET['to'])       ? $_GET['to']       : '';
 $vehicle  = isset($_GET['vehicle'])  ? $_GET['vehicle']  : '';
 $distance = isset($_GET['distance']) ? $_GET['distance'] : '';
 $method   = isset($_GET['method'])   ? $_GET['method']   : '';
-$user_id  = $_SESSION['user_id'];
+$user_id  = (int) $_SESSION['user_id'];
 
 // Booking database mein save karo
-$sql = "INSERT INTO bookings 
+$stmt = mysqli_prepare(
+    $conn,
+    "INSERT INTO bookings
         (user_id, pickup, dropoff, distance_km, vehicle_type, fare, status)
-        VALUES ('$user_id', '$from', '$to', '$distance', '$vehicle', '$fare', 'pending')";
+     VALUES (?, ?, ?, ?, ?, ?, 'pending')"
+);
+mysqli_stmt_bind_param($stmt, "issdsd", $user_id, $from, $to, $distance, $vehicle, $fare);
 
 $booking_id = null;
-if (mysqli_query($conn, $sql)) {
+if (mysqli_stmt_execute($stmt)) {
     $booking_id = mysqli_insert_id($conn);
 }
+mysqli_stmt_close($stmt);
 
 // Method label
 $method_labels = [
@@ -171,23 +177,23 @@ $vehicle_name = isset($vehicle_labels[$vehicle]) ? $vehicle_labels[$vehicle] : $
         <div class="popup-body">
             <div class="detail-row">
                 <span class="detail-label">📍 Pickup</span>
-                <span class="detail-value"><?= htmlspecialchars($from) ?></span>
+                <span class="detail-value"><?= h($from) ?></span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">🏁 Drop</span>
-                <span class="detail-value"><?= htmlspecialchars($to) ?></span>
+                <span class="detail-value"><?= h($to) ?></span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">🚗 Vehicle</span>
-                <span class="detail-value"><?= $vehicle_name ?></span>
+                <span class="detail-value"><?= h($vehicle_name) ?></span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">📏 Distance</span>
-                <span class="detail-value"><?= $distance ?> km</span>
+                <span class="detail-value"><?= h($distance) ?> km</span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">💳 Payment</span>
-                <span class="detail-value"><?= $method_name ?></span>
+                <span class="detail-value"><?= h($method_name) ?></span>
             </div>
         </div>
 

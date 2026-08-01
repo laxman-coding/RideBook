@@ -5,6 +5,7 @@ if (!isset($_SESSION['admin_logged_in'])) {
     exit();
 }
 require_once '../includes/db.php';
+require_once '../includes/helpers.php';
 
 // Stats
 $total_users = mysqli_fetch_assoc(mysqli_query($conn, 
@@ -98,12 +99,12 @@ $status_labels = [
     <div class="stats-grid">
         <div class="stat-card">
             <div class="icon">👥</div>
-            <div class="value"><?= $total_users ?></div>
+            <div class="value"><?= (int) $total_users ?></div>
             <div class="label">Total Users</div>
         </div>
         <div class="stat-card">
             <div class="icon">🚗</div>
-            <div class="value"><?= $total_bookings ?></div>
+            <div class="value"><?= (int) $total_bookings ?></div>
             <div class="label">Total Bookings</div>
         </div>
         <div class="stat-card">
@@ -113,7 +114,7 @@ $status_labels = [
         </div>
         <div class="stat-card">
             <div class="icon">📅</div>
-            <div class="value"><?= $today_bookings ?></div>
+            <div class="value"><?= (int) $today_bookings ?></div>
             <div class="label">Today's Bookings</div>
         </div>
     </div>
@@ -135,9 +136,9 @@ $status_labels = [
             ?>
             <tr>
                 <td>#<?= str_pad($b['id'], 4, '0', STR_PAD_LEFT) ?></td>
-                <td><?= htmlspecialchars($b['user_name']) ?></td>
-                <td><?= $b['pickup'] ?> → <?= $b['dropoff'] ?></td>
-                <td><?= ucfirst($b['vehicle_type']) ?></td>
+                <td><?= h($b['user_name']) ?></td>
+                <td><?= h($b['pickup']) ?> → <?= h($b['dropoff']) ?></td>
+                <td><?= h(ucfirst($b['vehicle_type'])) ?></td>
                 <td class="fare-val">₹<?= number_format($b['fare'], 0) ?></td>
                 <td><span class="status-badge" style="background:<?= $bg ?>; color:<?= $color ?>;"><?= $label ?></span></td>
             </tr>

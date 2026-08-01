@@ -5,11 +5,17 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 require_once '../includes/db.php';
+require_once '../includes/helpers.php';
 
-$user_id = $_SESSION['user_id'];
+$user_id = (int) $_SESSION['user_id'];
 
-$query = mysqli_query($conn, 
-    "SELECT * FROM bookings WHERE user_id='$user_id' ORDER BY created_at DESC");
+$stmt = mysqli_prepare(
+    $conn,
+    "SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC"
+);
+mysqli_stmt_bind_param($stmt, "i", $user_id);
+mysqli_stmt_execute($stmt);
+$query = mysqli_stmt_get_result($stmt);
 
 $vehicle_labels = [
     'car'       => '🚗 Cab Economy',
@@ -97,12 +103,12 @@ $status_labels = [
                 </span>
             </div>
             <div class="route">
-                📍 <?= htmlspecialchars($ride['pickup']) ?> 
-                → 🏁 <b><?= htmlspecialchars($ride['dropoff']) ?></b>
+                📍 <?= h($ride['pickup']) ?>
+                → 🏁 <b><?= h($ride['dropoff']) ?></b>
             </div>
             <div class="ride-bottom">
                 <span class="ride-meta">
-                    <?= $vname ?> • <?= $ride['distance_km'] ?> km • 
+                    <?= h($vname) ?> • <?= h($ride['distance_km']) ?> km •
                     <?= date('d M, h:i A', strtotime($ride['created_at'])) ?>
                 </span>
                 <span class="ride-fare">₹<?= number_format($ride['fare'], 0) ?></span>

@@ -7,10 +7,7 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 require_once '../includes/db.php';
-
-function h($value) {
-    return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
-}
+require_once '../includes/helpers.php';
 
 function find_route_distance($conn, $from, $to) {
     $routes = mysqli_query($conn, "SELECT from_city, to_city, distance_km FROM city_distances");
@@ -100,17 +97,25 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['calculate'])) {
     } elseif ($from == $to) {
         $error = "Pickup and drop location cannot be the same.";
     } else {
-        $safe_vehicle = mysqli_real_escape_string($conn, $vehicle);
-
         $distance_km = find_route_distance($conn, $from, $to);
 
         if ($distance_km === null) {
             $error = "Distance for this route is unavailable. Please choose another Amritsar route.";
         } else {
-            $fare_query  = mysqli_query($conn,
-                "SELECT * FROM fare_settings WHERE vehicle_type='$safe_vehicle'");
-            $fare_data   = mysqli_fetch_assoc($fare_query);
-            $fare_result = $fare_data['base_fare'] + ($distance_km * $fare_data['per_km_rate']);
+            $fare_stmt = mysqli_prepare(
+                $conn,
+                "SELECT base_fare, per_km_rate FROM fare_settings WHERE vehicle_type = ?"
+            );
+            mysqli_stmt_bind_param($fare_stmt, "s", $vehicle);
+            mysqli_stmt_execute($fare_stmt);
+            $fare_data = mysqli_fetch_assoc(mysqli_stmt_get_result($fare_stmt));
+            mysqli_stmt_close($fare_stmt);
+
+            if (!$fare_data) {
+                $error = "Pricing for this vehicle is unavailable.";
+            } else {
+                $fare_result = $fare_data['base_fare'] + ($distance_km * $fare_data['per_km_rate']);
+            }
         }
     }
 }

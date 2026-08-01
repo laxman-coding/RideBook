@@ -5,6 +5,8 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
+require_once '../includes/helpers.php';
+
 $name = $_SESSION['user_name'];
 $first_name = explode(' ', $name)[0];
 
@@ -265,7 +267,7 @@ $popular_places = [
 <main class="app-shell">
     <div class="header">
         <div>
-            <h2>Hello, <?= htmlspecialchars($first_name) ?>!</h2>
+            <h2>Hello, <?= h($first_name) ?>!</h2>
             <span>Book rides across Amritsar, including Global Group of Institutes.</span>
         </div>
         <div class="profile-icon">
@@ -286,8 +288,8 @@ $popular_places = [
                     <a href="booking.php?pickup=<?= urlencode($ride['pickup']) ?>&drop=<?= urlencode($ride['drop']) ?>" class="recent-item">
                         <div class="recent-icon">&#128205;</div>
                         <div class="recent-text">
-                            <h4><?= htmlspecialchars($ride['title']) ?></h4>
-                            <p><?= htmlspecialchars($ride['meta']) ?></p>
+                            <h4><?= h($ride['title']) ?></h4>
+                            <p><?= h($ride['meta']) ?></p>
                         </div>
                     </a>
                 <?php endforeach; ?>
@@ -323,10 +325,10 @@ $popular_places = [
             <?php foreach ($popular_places as $place): ?>
                 <a href="booking.php?pickup=<?= urlencode($place['pickup']) ?>&drop=<?= urlencode($place['drop']) ?>" class="popular-card">
                     <div class="popular-card-top">
-                        <span><?= htmlspecialchars($place['name']) ?></span>
+                        <span><?= h($place['name']) ?></span>
                         <div class="arrow-btn">&rsaquo;</div>
                     </div>
-                    <img src="<?= htmlspecialchars($place['image']) ?>" alt="<?= htmlspecialchars($place['name']) ?>">
+                    <img src="<?= h($place['image']) ?>" alt="<?= h($place['name']) ?>">
                 </a>
             <?php endforeach; ?>
         </div>

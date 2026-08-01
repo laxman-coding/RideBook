@@ -1,17 +1,18 @@
 <?php
 session_start();
 require_once '../includes/db.php';
+require_once '../includes/helpers.php';
 
 $errors = [];
 $success = "";
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
-    $name  = trim($_POST['name']);
-    $email = trim($_POST['email']);
-    $phone = trim($_POST['phone']);
-    $pass  = $_POST['password'];
-    $cpass = $_POST['confirm_password'];
+    $name  = trim($_POST['name'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $phone = trim($_POST['phone'] ?? '');
+    $pass  = $_POST['password'] ?? '';
+    $cpass = $_POST['confirm_password'] ?? '';
 
     // Validation
     if (empty($name)) {
@@ -36,25 +37,37 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
     // Check if email already exists
     if (empty($errors)) {
-        $check = mysqli_query($conn, "SELECT id FROM users WHERE email='$email'");
+        $check = mysqli_prepare($conn, "SELECT id FROM users WHERE email = ?");
+        mysqli_stmt_bind_param($check, "s", $email);
+        mysqli_stmt_execute($check);
+        mysqli_stmt_store_result($check);
 
-        if (mysqli_num_rows($check) > 0) {
+        if (mysqli_stmt_num_rows($check) > 0) {
             $errors[] = "This email is already registered.";
         }
+
+        mysqli_stmt_close($check);
     }
 
     // Save user
     if (empty($errors)) {
         $hashed = password_hash($pass, PASSWORD_DEFAULT);
 
-        $sql = "INSERT INTO users (name, email, password, phone)
-                VALUES ('$name', '$email', '$hashed', '$phone')";
+        $stmt = mysqli_prepare(
+            $conn,
+            "INSERT INTO users (name, email, password, phone) VALUES (?, ?, ?, ?)"
+        );
+        mysqli_stmt_bind_param($stmt, "ssss", $name, $email, $hashed, $phone);
 
-        if (mysqli_query($conn, $sql)) {
+        if (mysqli_stmt_execute($stmt)) {
             $success = "Account created successfully! You can now log in.";
+            // Clear the form so the success page doesn't re-show submitted data
+            $_POST = [];
         } else {
             $errors[] = "Something went wrong. Please try again.";
         }
+
+        mysqli_stmt_close($stmt);
     }
 }
 ?>
@@ -182,14 +195,14 @@ button:hover{
     <?php if (!empty($errors)): ?>
         <div class="error">
             <?php foreach ($errors as $e): ?>
-                ⚠️ <?= $e ?><br>
+                ⚠️ <?= h($e) ?><br>
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
 
     <?php if ($success): ?>
         <div class="success">
-            ✅ <?= $success ?>
+            ✅ <?= h($success) ?>
         </div>
     <?php endif; ?>
 
@@ -200,7 +213,7 @@ button:hover{
             <input
                 type="text"
                 name="name"
-                value="<?= isset($_POST['name']) ? $_POST['name'] : '' ?>"
+                value="<?= h($_POST['name'] ?? '') ?>"
                 placeholder="Enter your full name"
             >
         </div>
@@ -210,7 +223,7 @@ button:hover{
             <input
                 type="email"
                 name="email"
-                value="<?= isset($_POST['email']) ? $_POST['email'] : '' ?>"
+                value="<?= h($_POST['email'] ?? '') ?>"
                 placeholder="example@email.com"
             >
         </div>
@@ -220,7 +233,7 @@ button:hover{
             <input
                 type="text"
                 name="phone"
-                value="<?= isset($_POST['phone']) ? $_POST['phone'] : '' ?>"
+                value="<?= h($_POST['phone'] ?? '') ?>"
                 placeholder="Enter 10-digit phone number"
             >
         </div>

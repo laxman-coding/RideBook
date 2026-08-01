@@ -2,6 +2,7 @@
 session_start();
 
 require_once __DIR__ . '/../includes/env.php';
+require_once __DIR__ . '/../includes/helpers.php';
 
 // Admin credentials come from .env (never committed).
 // ADMIN_PASSWORD_HASH is a bcrypt hash, verified with password_verify().
@@ -64,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     <p>RideBook Management</p>
 
     <?php if ($error): ?>
-        <div class="error">⚠️ <?= $error ?></div>
+        <div class="error">⚠️ <?= h($error) ?></div>
     <?php endif; ?>
 
     <form method="POST">

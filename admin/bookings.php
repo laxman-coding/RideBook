@@ -5,33 +5,51 @@ if (!isset($_SESSION['admin_logged_in'])) {
     exit();
 }
 require_once '../includes/db.php';
+require_once '../includes/helpers.php';
+
+$allowed_statuses = ['pending', 'accepted', 'completed', 'cancelled'];
+
+// Whitelist the filter before it touches SQL or a redirect header
+$filter = $_GET['filter'] ?? 'all';
+if (!in_array($filter, $allowed_statuses, true)) {
+    $filter = 'all';
+}
 
 // Status update handle karo
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_status'])) {
-    $booking_id = intval($_POST['booking_id']);
-    $new_status = $_POST['new_status'];
+    $booking_id = intval($_POST['booking_id'] ?? 0);
+    $new_status = $_POST['new_status'] ?? '';
 
-    $allowed = ['pending', 'accepted', 'completed', 'cancelled'];
-    if (in_array($new_status, $allowed)) {
-        mysqli_query($conn, 
-            "UPDATE bookings SET status='$new_status' WHERE id='$booking_id'");
+    if (in_array($new_status, $allowed_statuses, true)) {
+        $stmt = mysqli_prepare($conn, "UPDATE bookings SET status = ? WHERE id = ?");
+        mysqli_stmt_bind_param($stmt, "si", $new_status, $booking_id);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
     }
-    header("Location: bookings.php" . (isset($_GET['filter']) ? "?filter=".$_GET['filter'] : ""));
+
+    header("Location: bookings.php" . ($filter !== 'all' ? "?filter=" . urlencode($filter) : ""));
     exit();
 }
 
-// Filter
-$filter = isset($_GET['filter']) ? $_GET['filter'] : 'all';
-$where = "";
-if ($filter !== 'all') {
-    $where = "WHERE b.status = '" . mysqli_real_escape_string($conn, $filter) . "'";
+if ($filter === 'all') {
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT b.*, u.name AS user_name FROM bookings b
+         JOIN users u ON b.user_id = u.id
+         ORDER BY b.created_at DESC"
+    );
+} else {
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT b.*, u.name AS user_name FROM bookings b
+         JOIN users u ON b.user_id = u.id
+         WHERE b.status = ?
+         ORDER BY b.created_at DESC"
+    );
+    mysqli_stmt_bind_param($stmt, "s", $filter);
 }
-
-$bookings = mysqli_query($conn, 
-    "SELECT b.*, u.name as user_name FROM bookings b
-     JOIN users u ON b.user_id = u.id
-     $where
-     ORDER BY b.created_at DESC");
+mysqli_stmt_execute($stmt);
+$bookings = mysqli_stmt_get_result($stmt);
 
 $status_labels = [
     'pending'   => ['⏳ Pending',   '#fff3cd', '#856404'],
@@ -129,10 +147,10 @@ $status_labels = [
                 ?>
                 <tr>
                     <td>#<?= str_pad($b['id'], 4, '0', STR_PAD_LEFT) ?></td>
-                    <td><?= htmlspecialchars($b['user_name']) ?></td>
-                    <td><?= $b['pickup'] ?> → <?= $b['dropoff'] ?></td>
-                    <td><?= ucfirst($b['vehicle_type']) ?></td>
-                    <td><?= $b['distance_km'] ?> km</td>
+                    <td><?= h($b['user_name']) ?></td>
+                    <td><?= h($b['pickup']) ?> → <?= h($b['dropoff']) ?></td>
+                    <td><?= h(ucfirst($b['vehicle_type'])) ?></td>
+                    <td><?= h($b['distance_km']) ?> km</td>
                     <td class="fare-val">₹<?= number_format($b['fare'], 0) ?></td>
                     <td><?= date('d M, h:i A', strtotime($b['created_at'])) ?></td>
                     <td>
@@ -142,7 +160,7 @@ $status_labels = [
                     </td>
                     <td>
                         <form method="POST" onchange="this.submit()">
-                            <input type="hidden" name="booking_id" value="<?= $b['id'] ?>">
+                            <input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
                             <select name="new_status" class="status-select">
                                 <option value="pending" <?= $b['status']=='pending'?'selected':'' ?>>Pending</option>
                                 <option value="accepted" <?= $b['status']=='accepted'?'selected':'' ?>>Accepted</option>

@@ -5,16 +5,24 @@ if (!isset($_SESSION['admin_logged_in'])) {
     exit();
 }
 require_once '../includes/db.php';
+require_once '../includes/helpers.php';
 
 $message = "";
 
 // Delete user handle karo
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['delete_user'])) {
-    $user_id = intval($_POST['user_id']);
+    $user_id = intval($_POST['user_id'] ?? 0);
 
     // Pehle uski bookings delete karo (foreign key issue se bachne ke liye)
-    mysqli_query($conn, "DELETE FROM bookings WHERE user_id='$user_id'");
-    mysqli_query($conn, "DELETE FROM users WHERE id='$user_id'");
+    $stmt = mysqli_prepare($conn, "DELETE FROM bookings WHERE user_id = ?");
+    mysqli_stmt_bind_param($stmt, "i", $user_id);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+
+    $stmt = mysqli_prepare($conn, "DELETE FROM users WHERE id = ?");
+    mysqli_stmt_bind_param($stmt, "i", $user_id);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
 
     $message = "User delete ho gaya.";
 }
@@ -89,7 +97,7 @@ $users = mysqli_query($conn,
     </div>
 
     <?php if ($message): ?>
-        <div class="success-msg">✅ <?= $message ?></div>
+        <div class="success-msg">✅ <?= h($message) ?></div>
     <?php endif; ?>
 
     <div class="table-box">
@@ -108,15 +116,15 @@ $users = mysqli_query($conn,
             <?php else: ?>
                 <?php while ($u = mysqli_fetch_assoc($users)): ?>
                 <tr>
-                    <td class="user-name"><?= htmlspecialchars($u['name']) ?></td>
-                    <td><?= htmlspecialchars($u['email']) ?></td>
-                    <td><?= htmlspecialchars($u['phone']) ?></td>
-                    <td><span class="ride-badge"><?= $u['ride_count'] ?> rides</span></td>
+                    <td class="user-name"><?= h($u['name']) ?></td>
+                    <td><?= h($u['email']) ?></td>
+                    <td><?= h($u['phone']) ?></td>
+                    <td><span class="ride-badge"><?= (int) $u['ride_count'] ?> rides</span></td>
                     <td class="spent-val">₹<?= number_format($u['total_spent'] ? $u['total_spent'] : 0, 0) ?></td>
                     <td><?= date('d M Y', strtotime($u['created_at'])) ?></td>
                     <td>
                         <form method="POST" onsubmit="return confirm('Pakka delete karna hai? Iski saari bookings bhi delete ho jayengi.')">
-                            <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
+                            <input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>">
                             <button type="submit" name="delete_user" class="delete-btn">🗑️ Delete</button>
                         </form>
                     </td>

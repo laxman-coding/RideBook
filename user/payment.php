@@ -4,6 +4,7 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit();
 }
+require_once '../includes/helpers.php';
 
 $fare     = isset($_GET['fare']) ? $_GET['fare'] : '0';
 $from     = isset($_GET['from']) ? $_GET['from'] : '';
@@ -160,15 +161,15 @@ $distance = isset($_GET['distance']) ? $_GET['distance'] : '';
     <h3>Booking Summary</h3>
     <div class="fare-row">
         <span>Route</span>
-        <span><?= $from ?> → <?= $to ?></span>
+        <span><?= h($from) ?> → <?= h($to) ?></span>
     </div>
     <div class="fare-row">
         <span>Vehicle</span>
-        <span><?= ucfirst($vehicle) ?></span>
+        <span><?= h(ucfirst($vehicle)) ?></span>
     </div>
     <div class="fare-row">
         <span>Distance</span>
-        <span><?= $distance ?> km</span>
+        <span><?= h($distance) ?> km</span>
     </div>
     <div class="fare-amount">
         <span>Total Amount</span>
@@ -329,11 +330,13 @@ let selectedMethod = '';
 let selectedUPI    = '';
 let selectedBank   = '';
 
-const fare     = <?= $fare ?>;
-const from     = "<?= $from ?>";
-const to       = "<?= $to ?>";
-const vehicle  = "<?= $vehicle ?>";
-const distance = "<?= $distance ?>";
+// js() emits its own quotes and escapes anything that could break out of
+// this <script> block.
+const fare     = <?= js((float) $fare) ?>;
+const from     = <?= js($from) ?>;
+const to       = <?= js($to) ?>;
+const vehicle  = <?= js($vehicle) ?>;
+const distance = <?= js((string) $distance) ?>;
 
 function selectMethod(method) {
     // Reset all
